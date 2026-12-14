@@ -1,0 +1,40 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deck</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/white.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/monokai.css">
+<div class="reveal"><div class="slides">
+  <section data-markdown="slides.md"></section>
+</div></div>
+<script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/markdown/markdown.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/highlight.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/math/math.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/notes/notes.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/search/search.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/zoom/zoom.js"></script>
+<script>
+  const params = new URLSearchParams(location.search);
+  const presenter = params.has('token');
+  // margin:0 so the overlay's viewBox maps 1:1 onto the scaled slide area.
+  // Notes plugin is presenter-only: loaded for viewers, it would expose the notes via the S key.
+  Reveal.initialize({
+    width: 960, height: 700, margin: 0, hash: false,
+    plugins: [RevealMarkdown, RevealHighlight, RevealMath.KaTeX, RevealSearch, RevealZoom, ...(presenter ? [RevealNotes] : [])],
+    // ?export is used by the server's headless Chromium: static, no UI, no transitions.
+    ...(params.has('export') && { controls: false, progress: false, transition: 'none', backgroundTransition: 'none', keyboard: false, touch: false }),
+  });
+</script>
+<script type="module">
+  import './components.js';
+  // The notes plugin's speaker view embeds this page in iframes with the same query string (token included).
+  // Without this guard each iframe would spawn a presenter and fight over the position.
+  if (params.has('export')) {
+    const ov = document.createElement('deck-overlay');
+    ov.setAttribute('width', 960); ov.setAttribute('height', 700);   // same as Reveal config above
+    document.body.append(ov); window.deckOverlay = ov;
+  } else if (window.self === window.top && !params.has('receiver'))
+    document.body.append(document.createElement(presenter ? 'deck-presenter' : 'deck-viewer'));
+</script>

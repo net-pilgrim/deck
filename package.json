@@ -1,0 +1,9 @@
+{
+  "name": "deck",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "pptxgenjs": "^4.0.1",
+    "puppeteer-core": "^26.1.0"
+  }
+}
