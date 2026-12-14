@@ -7,7 +7,7 @@ const W = 960, H = 700, SCALE = 2;           // must match Reveal's width/height
 const PX = 96;                                // CSS px per inch, for PPTX layout
 const settle = page => page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 150)))));
 
-export async function exportDeck(kind, { port, strokes, vector = false }) {
+export async function exportDeck(kind, { port, token, strokes, vector = false, theme = 'light' }) {
   const browser = await puppeteer.launch({
     executablePath: process.env.CHROMIUM || '/usr/bin/chromium',
     headless: true,
@@ -15,10 +15,20 @@ export async function exportDeck(kind, { port, strokes, vector = false }) {
     args: ['--no-sandbox', '--disable-dev-shm-usage', '--disable-gpu', ...(process.env.EXPORT_CHROMIUM_ARGS?.split(' ').filter(Boolean) ?? [])],
   });
   try {
+    if (token) {
+      await browser.setCookie({
+        name: 'deck_token',
+        value: encodeURIComponent(token),
+        domain: '127.0.0.1',
+        path: '/',
+        httpOnly: true,
+      });
+    }
     const page = await browser.newPage();
     await page.setViewport({ width: W, height: H, deviceScaleFactor: SCALE });
+    const tq = theme === 'dark' ? '&theme=dark' : '';
     const open = async q => {
-      await page.goto(`http://127.0.0.1:${port}/?export${q}`, { waitUntil: 'networkidle0', timeout: 45000 });
+      await page.goto(`http://127.0.0.1:${port}/?export${tq}${q}`, { waitUntil: 'networkidle0', timeout: 45000 });
       await page.waitForFunction('window.Reveal?.isReady() && window.deckOverlay', { timeout: 20000 });
       await page.evaluate(() => document.fonts.ready);
     };

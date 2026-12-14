@@ -3,8 +3,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Deck</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/white.css">
+<link id="deck-theme" rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/white.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/monokai.css">
+<style>
+  :root{--ui-bg:#fffe;--ui-fg:#222;--ui-bd:#0002;--ui-hover:#0001;--ui-panel:#fffd;--ui-sep:#0003}
+  :root[data-theme=dark]{--ui-bg:#222e;--ui-fg:#eee;--ui-bd:#fff3;--ui-hover:#fff2;--ui-panel:rgba(28,28,28,.92);--ui-sep:#fff3}
+  .reveal .mermaid{display:flex;justify-content:center}
+  .reveal .mermaid svg{max-width:100%;max-height:520px;height:auto}
+</style>
 <div class="reveal"><div class="slides">
   <section data-markdown="slides.md"></section>
 </div></div>
@@ -15,23 +21,71 @@
 <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/notes/notes.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/search/search.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/zoom/zoom.js"></script>
-<script>
-  const params = new URLSearchParams(location.search);
-  const presenter = params.has('token');
-  // margin:0 so the overlay's viewBox maps 1:1 onto the scaled slide area.
-  // Notes plugin is presenter-only: loaded for viewers, it would expose the notes via the S key.
-  Reveal.initialize({
-    width: 960, height: 700, margin: 0, hash: false,
-    plugins: [RevealMarkdown, RevealHighlight, RevealMath.KaTeX, RevealSearch, RevealZoom, ...(presenter ? [RevealNotes] : [])],
-    // ?export is used by the server's headless Chromium: static, no UI, no transitions.
-    ...(params.has('export') && { controls: false, progress: false, transition: 'none', backgroundTransition: 'none', keyboard: false, touch: false }),
-  });
-</script>
 <script type="module">
   import './components.js';
-  // The notes plugin's speaker view embeds this page in iframes with the same query string (token included).
+  const params = new URLSearchParams(location.search);
+  if (params.has('token')) {
+    params.delete('token');
+    history.replaceState(null, '', location.pathname + (params.size ? `?${params}` : '') + location.hash);
+  }
+  const isExport = params.has('export');
+  const THEME_BASE = 'https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/';
+  let mermaidApi, mermaidSeq = 0;
+  const renderMermaid = async dark => {
+    const boxes = [...document.querySelectorAll('.reveal .mermaid[data-src]')];
+    if (!boxes.length) return;
+    if (!mermaidApi) ({ default: mermaidApi } = await import('https://cdn.jsdelivr.net/npm/mermaid@11.4.1/dist/mermaid.esm.min.mjs'));
+    mermaidApi.initialize({ startOnLoad: false, securityLevel: 'strict', theme: dark ? 'dark' : 'default' });
+    for (const box of boxes) {
+      try {
+        const { svg } = await mermaidApi.render(`m-${++mermaidSeq}`, box.dataset.src);
+        box.innerHTML = svg;
+      } catch (e) {
+        box.textContent = `Mermaid error: ${e.message || e}`;
+        box.style.cssText = 'color:#c92a2a;font-size:16px;white-space:pre-wrap;text-align:left';
+      }
+    }
+  };
+  const applyTheme = (dark, persist = true) => {
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+    document.getElementById('deck-theme').href = `${THEME_BASE}${dark ? 'black' : 'white'}.css`;
+    if (persist) { try { localStorage.setItem('deck:theme', dark ? 'dark' : 'light'); } catch {} }
+    return renderMermaid(dark);
+  };
+  window.deckTheme = {
+    isDark: () => document.documentElement.dataset.theme === 'dark',
+    toggle: () => applyTheme(!window.deckTheme.isDark()),
+  };
+  const savedDark = !isExport && (() => { try { return localStorage.getItem('deck:theme') === 'dark'; } catch { return false; } })();
+  if (params.get('theme') === 'dark' || savedDark) applyTheme(true, false);
+
+  const { role } = isExport ? {} : await fetch('/role', { cache: 'no-store' }).then(r => (r.ok ? r.json() : {})).catch(() => ({}));
+  const presenter = role === 'presenter';
+  const RevealMermaid = {
+    id: 'mermaid',
+    async init(deck) {
+      const blocks = [...deck.getSlidesElement().querySelectorAll('pre > code.language-mermaid, pre > code.mermaid')];
+      if (!blocks.length) return;
+      for (const code of blocks) {
+        const box = document.createElement('div');
+        box.className = 'mermaid';
+        box.dataset.src = code.textContent;
+        code.parentElement.replaceWith(box);
+      }
+      await renderMermaid(window.deckTheme.isDark());
+    },
+  };
+  // margin:0 so the overlay's viewBox maps 1:1 onto the scaled slide area.
+  // Notes plugin is presenter-only; the server also strips notes from /slides.md for viewers.
+  Reveal.initialize({
+    width: 960, height: 700, margin: 0, hash: false,
+    plugins: [RevealMarkdown, RevealMermaid, RevealHighlight, RevealMath.KaTeX, RevealSearch, RevealZoom, ...(presenter ? [RevealNotes] : [])],
+    // ?export is used by the server's headless Chromium: static, no UI, no transitions.
+    ...(isExport && { controls: false, progress: false, transition: 'none', backgroundTransition: 'none', keyboard: false, touch: false }),
+  });
+  // The notes plugin's speaker view embeds this page in iframes on the same origin.
   // Without this guard each iframe would spawn a presenter and fight over the position.
-  if (params.has('export')) {
+  if (isExport) {
     const ov = document.createElement('deck-overlay');
     ov.setAttribute('width', 960); ov.setAttribute('height', 700);   // same as Reveal config above
     document.body.append(ov); window.deckOverlay = ov;

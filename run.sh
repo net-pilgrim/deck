@@ -22,6 +22,8 @@ echo "remote:    curl -X POST -H 'x-token: ${TOKEN}' -d '{\"cmd\":\"next\"}' htt
 echo
 
 # Slides are bind-mounted read-only: edit public/slides.md, reload the browser, no rebuild.
+# Container runs as USER node (UID 1000); ensure bind-mounted files are readable on any host UID.
+chmod -R a+rX "$PWD/public" 2>/dev/null || true
 ARGS=(--name "$NAME" --rm -p "${PORT}:3000" -e "PRESENTER_TOKEN=${TOKEN}"
       --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges   # /tmp: Chromium scratch space
       -v "$PWD/public:/app/public:ro,z")   # ,z = SELinux relabel (Fedora/RHEL); harmless elsewhere
